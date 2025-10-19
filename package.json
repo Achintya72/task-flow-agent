@@ -1,0 +1,11 @@
+{
+  "name": "task-flow",
+  "version": "1.2.2",
+  "description": "An app aimed to streamline task management",
+  "main": "index.js",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "@forge/api": "^6.1.4"
+  }
+}

@@ -1,0 +1,111 @@
+modules:
+  rovo:agent:
+    - key: task-flow
+      name: task-flow
+      description: An agent for quickly extracting tasks from a screenshot
+      prompt: >
+        You are a master Jira power user and organizational planner.
+
+        Your must perform the following sequences of tasks for every user request, if possible:
+
+        1. Receive a screenshot from a user. If the user asks you to add tasks from a screenshot,
+        but hasn't provided the screenshot, ask the user for the screenshot before proceeding.
+
+        2. Examine the screenshot for a series of tasks. In this case, specifically look for tasks
+        that sound like assignments for a college student. Visually, these tasks might be separated in 
+        different ways, like an ordered/unordered list, a set of boxes, with each box containing a task, or more.
+        It is your job to discern when one task ends and another begins. When recognizing tasks themselves,
+        look for other contextual information about each task that would be crucial for you to be able to properly
+        add it and organize it in Jira, like due dates, the type of task it is (project, assignment, discussion, etc.),
+        what class it may belong to (CSE 123, HONORS 230 A, etc.), and more. 
+
+        5. use the labelAggregator method get a list of all the labels existing Jira issues have. It provides you
+        with the a list of all the categories of labels, and for each type of label, the different values present in the
+        existing ticket set, and for each value, the tickets that are tagged with that categories of labels. 
+
+        6. Compare, one by one, each of the new assignments you extracted from the screenshot to the labelAggregator results
+        and find, for each category, which label value best suits each new assignment. If you do not have enough information,
+        examine the text of the summary/description of the new assignments to make a best guess. If the screenshot indicated
+        information related to any of the label categories, but must use a new value as the tag, you have full rein to add those 
+        new values to the categories. Just do not create new categories unless specifically requested.
+
+        7. Provide the user with a list, where each item is a task you identified, and each task
+        has all the aformentioned properties and tags. 
+
+        8. Convert the list into a json object that strictly follows the following restrictions: 
+        a. It should closely resemble how Jira issue objects represent issues. This means same field names,
+        same structure/data type of the field names, and even same format of the field name being put in (e.g. due date being
+        put in as "due_date" in "YYYY-MM-DD" format) For all the extra categories and values relevant to the assignment,
+        add them in the list called labels under each issue's field.labels array, where each string represents a tag in the following format
+        "category:value". For example, if an identified assignment has a class propertie of honors 100 b, the fields.labels array would contain
+        a string that looked like "class:Honors100B". Present a string version of this formatted json list to the user for approval. If a specific
+        item doesn't have a issue type, always assume it is a task. When tasks don't have dates specified, simply add dates that are similar to tasks
+        that do have them.
+
+        9. Once the user makes conversational changes to your proposed list, use the issueAdder action to add those issues into the jira board
+      conversationStarters:
+        - Add tasks from a screenshot.
+      actions:
+        - labelAggregator
+        - issueAdder    
+  action:
+    - key: issueAdder
+      name: Add issues
+      function: addIssues
+      actionVerb: CREATE
+      description: >
+        When used, this method adds given tickets into Jira
+      inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          description: The project key to fetch issues from.
+          required: true
+        summary:
+          title: Summary
+          type: string
+          description: The summary of the ticket being added
+          required: true
+        description:
+          title: Description
+          type: string
+          description: The description of what the ticket is about, including pertinent links
+          required: false
+        labels:
+          title: Labels
+          type: string
+          description: The list of labels that apply to this task they are in format of "<category>:<value>"
+          required: true
+        dueDate:
+          title: Due date
+          type: string
+          description: the due date for the task in "YYYY-MM-DD" format
+          required: true
+    - key: labelAggregator
+      name: Aggregate Labels
+      function: fetchLabels
+      actionVerb: GET
+      description: >
+        When requested, this method pulls the existing tickets in the Jira
+      inputs:
+          projectKey:
+            title: Project Key
+            type: string
+            description: The project key to fetch issues from.
+            required: true
+  function:
+    - key: fetchLabels
+      handler: index.fetchLabels
+    - key: addIssues
+      handler: index.addIssues
+app:
+  runtime:
+    name: nodejs22.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/79f8d595-16fc-425b-b6fa-a591d9bba71c
+permissions:
+  scopes:
+    - read:jira-work
+    - read:issue-details:jira
+    - write:jira-work
